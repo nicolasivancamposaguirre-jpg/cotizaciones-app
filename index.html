@@ -335,19 +335,37 @@
   });
 
   bindDropzone('dzQuote', 'inQuote', async file => {
+  try {
     const buf = await file.arrayBuffer();
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(buf);
     const ws = wb.worksheets[0];
+    if (!ws) throw new Error('El archivo no tiene hojas visibles.');
     quoteRowsRaw = [];
-    ws.eachRow({ includeEmpty: false }, (row, rowNumber) => {
+    ws.eachRow({ includeEmpty: false }, (row) => {
       const vals = [];
-      for (let c = 1; c <= row.cellCount + 2; c++) {
-        const cell = row.getCell(c).value;
-        vals.push(cell && typeof cell === 'object' && cell.result !== undefined ? cell.result : cell);
+      const maxCol = Math.max(row.cellCount, 15);
+      for (let c = 1; c <= maxCol; c++) {
+        const v = row.getCell(c).value;
+        if (v === null || v === undefined) vals.push('');
+        else if (typeof v === 'object') {
+          if (v.result !== undefined) vals.push(v.result);
+          else if (v.text !== undefined) vals.push(v.text);
+          else if (v.richText) vals.push(v.richText.map(t => t.text).join(''));
+          else vals.push('');
+        } else vals.push(v);
       }
       quoteRowsRaw.push(vals);
     });
+    document.getElementById('dzQuote').classList.add('loaded');
+    document.getElementById('lblQuote').textContent = `✓ ${file.name} (${quoteRowsRaw.length} filas)`;
+    detectQuoteStructure();
+    initReview();
+  } catch (err) {
+    alert('Error al leer la cotización: ' + err.message);
+    console.error(err);
+  }
+  });
     document.getElementById('dzQuote').classList.add('loaded');
     document.getElementById('lblQuote').textContent = `✓ ${file.name} (${quoteRowsRaw.length} filas)`;
     detectQuoteStructure();
