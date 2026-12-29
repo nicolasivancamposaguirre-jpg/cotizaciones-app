@@ -281,13 +281,6 @@
   function norm(s) {
     return String(s ?? '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   }
-  function toNum(v) {
-    if (v === null || v === undefined || v === '') return 0;
-    if (typeof v === 'object' && v.result !== undefined) return toNum(v.result);
-    if (typeof v === 'number') return isNaN(v) ? 0 : v;
-    const n = parseFloat(String(v).trim().replace(/\./g, '').replace(',', '.'));
-    return isNaN(n) ? 0 : n;
-  }
   function rawToNum(v) {
     if (v === null || v === undefined || v === '') return 0;
     if (typeof v === 'object' && v.result !== undefined) return rawToNum(v.result);
@@ -313,63 +306,68 @@
   }
 
   bindDropzone('dzCuyo', 'inCuyo', async file => {
-    const buf = await file.arrayBuffer();
-    wbCuyo = new ExcelJS.Workbook();
-    await wbCuyo.xlsx.load(buf);
-    document.getElementById('dzCuyo').classList.add('loaded');
-    document.getElementById('lblCuyo').textContent = `✓ ${file.name} (${wbCuyo.worksheets.length} hojas)`;
-    document.getElementById('btnDlCuyo').disabled = false;
-    updateDownloadLabels();
-    if (quoteRowsRaw.length) initReview();
+    try {
+      const buf = await file.arrayBuffer();
+      wbCuyo = new ExcelJS.Workbook();
+      await wbCuyo.xlsx.load(buf);
+      document.getElementById('dzCuyo').classList.add('loaded');
+      document.getElementById('lblCuyo').textContent = `✓ ${file.name} (${wbCuyo.worksheets.length} hojas)`;
+      document.getElementById('btnDlCuyo').disabled = false;
+      updateDownloadLabels();
+      if (quoteRowsRaw.length) initReview();
+    } catch (err) {
+      alert('Error al leer Base CUYO: ' + err.message);
+      console.error(err);
+    }
   });
 
   bindDropzone('dzSur', 'inSur', async file => {
-    const buf = await file.arrayBuffer();
-    wbSur = new ExcelJS.Workbook();
-    await wbSur.xlsx.load(buf);
-    document.getElementById('dzSur').classList.add('loaded');
-    document.getElementById('lblSur').textContent = `✓ ${file.name} (${wbSur.worksheets.length} hojas)`;
-    document.getElementById('btnDlSur').disabled = false;
-    updateDownloadLabels();
-    if (quoteRowsRaw.length) initReview();
+    try {
+      const buf = await file.arrayBuffer();
+      wbSur = new ExcelJS.Workbook();
+      await wbSur.xlsx.load(buf);
+      document.getElementById('dzSur').classList.add('loaded');
+      document.getElementById('lblSur').textContent = `✓ ${file.name} (${wbSur.worksheets.length} hojas)`;
+      document.getElementById('btnDlSur').disabled = false;
+      updateDownloadLabels();
+      if (quoteRowsRaw.length) initReview();
+    } catch (err) {
+      alert('Error al leer Base SUR: ' + err.message);
+      console.error(err);
+    }
   });
 
   bindDropzone('dzQuote', 'inQuote', async file => {
-  try {
-    const buf = await file.arrayBuffer();
-    const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(buf);
-    const ws = wb.worksheets[0];
-    if (!ws) throw new Error('El archivo no tiene hojas visibles.');
-    quoteRowsRaw = [];
-    ws.eachRow({ includeEmpty: false }, (row) => {
-      const vals = [];
-      const maxCol = Math.max(row.cellCount, 15);
-      for (let c = 1; c <= maxCol; c++) {
-        const v = row.getCell(c).value;
-        if (v === null || v === undefined) vals.push('');
-        else if (typeof v === 'object') {
-          if (v.result !== undefined) vals.push(v.result);
-          else if (v.text !== undefined) vals.push(v.text);
-          else if (v.richText) vals.push(v.richText.map(t => t.text).join(''));
-          else vals.push('');
-        } else vals.push(v);
-      }
-      quoteRowsRaw.push(vals);
-    });
-    document.getElementById('dzQuote').classList.add('loaded');
-    document.getElementById('lblQuote').textContent = `✓ ${file.name} (${quoteRowsRaw.length} filas)`;
-    detectQuoteStructure();
-    initReview();
-  } catch (err) {
-    alert('Error al leer la cotización: ' + err.message);
-    console.error(err);
-  }
-  });
-    document.getElementById('dzQuote').classList.add('loaded');
-    document.getElementById('lblQuote').textContent = `✓ ${file.name} (${quoteRowsRaw.length} filas)`;
-    detectQuoteStructure();
-    initReview();
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(buf);
+      const ws = wb.worksheets[0];
+      if (!ws) throw new Error('El archivo no tiene hojas visibles.');
+      quoteRowsRaw = [];
+      ws.eachRow({ includeEmpty: false }, (row) => {
+        const vals = [];
+        const maxCol = Math.max(row.cellCount, 15);
+        for (let c = 1; c <= maxCol; c++) {
+          const v = row.getCell(c).value;
+          if (v === null || v === undefined) vals.push('');
+          else if (typeof v === 'object') {
+            if (v.result !== undefined) vals.push(v.result);
+            else if (v.text !== undefined) vals.push(v.text);
+            else if (v.richText) vals.push(v.richText.map(t => t.text).join(''));
+            else vals.push('');
+          } else vals.push(v);
+        }
+        quoteRowsRaw.push(vals);
+      });
+      document.getElementById('dzQuote').classList.add('loaded');
+      document.getElementById('lblQuote').textContent = `✓ ${file.name} (${quoteRowsRaw.length} filas)`;
+      detectQuoteStructure();
+      initReview();
+    } catch (err) {
+      alert('Error al leer la cotización: ' + err.message);
+      console.error(err);
+    }
   });
 
   document.getElementById('targetWeek').addEventListener('input', updateDownloadLabels);
@@ -420,7 +418,6 @@
       opt.value = s; opt.textContent = s;
       selSite.appendChild(opt);
     });
-    // Preseleccionar el que exista en diccionario
     const matchSite = siteList.find(s => sheetDict.some(d => d.code === s));
     if (matchSite) selSite.value = matchSite;
 
@@ -431,17 +428,14 @@
     selColSur.innerHTML = '<option value="-1">-- No aplicar --</option>';
     quoteHeaders.forEach((h, idx) => {
       if (!h) return;
-      const o1 = new Option(`${h} (Col ${idx + 1})`, idx);
-      const o2 = new Option(`${h} (Col ${idx + 1})`, idx);
-      selColCuyo.appendChild(o1);
-      selColSur.appendChild(o2);
+      selColCuyo.appendChild(new Option(`${h} (Col ${idx + 1})`, idx));
+      selColSur.appendChild(new Option(`${h} (Col ${idx + 1})`, idx));
     });
     const autoCuyo = hNorm.findIndex(h => h.includes('CUYO'));
     const autoSur = hNorm.findIndex(h => h.includes('SUR'));
     if (autoCuyo !== -1) selColCuyo.value = String(autoCuyo);
     if (autoSur !== -1) selColSur.value = String(autoSur);
 
-    // Poblar pestañas de Cuyo y Sur
     fillSheetSelect('selSheetCuyo', wbCuyo, selSite.value, 'cuyo');
     fillSheetSelect('selSheetSur', wbSur, selSite.value, 'sur');
 
@@ -503,7 +497,6 @@
     const prevCuyo = getPrevPrices(wbCuyo, document.getElementById('selSheetCuyo').value);
     const prevSur = getPrevPrices(wbSur, document.getElementById('selSheetSur').value);
 
-    // Agrupar por SKU para detectar duplicados / calibres
     const grouped = new Map();
     for (let r = quoteHeaderRowIdx + 1; r < quoteRowsRaw.length; r++) {
       const row = quoteRowsRaw[r];
@@ -634,11 +627,9 @@
   });
 
   function applyToWorkbook(wb, sheetName, week, priceMap) {
-    // Actualizar B3 de Hoja 1 (semana objetivo)
     const wsMain = wb.worksheets[0];
     if (wsMain) wsMain.getCell('B3').value = week;
 
-    // Actualizar pestaña del proveedor en modo quirúrgico
     const ws = wb.getWorksheet(sheetName);
     if (!ws) return 0;
     ws.getCell('D2').value = week;
