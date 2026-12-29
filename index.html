@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Generador de Cotizaciones Semanales (CUYO / SUR)</title>
+  <!-- ExcelJS preserva estilos, colores, bordes, formatos y fórmulas -->
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --success: #15803d;
+      --success-bg: #dcfce7;
+      --danger: #b91c1c;
+      --danger-bg: #fee2e2;
+      --warning: #b45309;
+      --warning-bg: #fef3c7;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+    }
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); }
+    .container { max-width: 1260px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; margin-bottom: 20px;
+    }
+    h1 { margin: 0; font-size: 1.55rem; color: #0f172a; }
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      padding: 20px; margin-bottom: 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+    .dropzone {
+      border: 2px dashed #94a3b8; border-radius: 10px; padding: 18px; text-align: center;
+      background: #f8fafc; cursor: pointer; transition: 0.2s;
+    }
+    .dropzone:hover, .dropzone.loaded { border-color: var(--primary); background: #eff6ff; }
+    .dropzone.loaded { border-style: solid; border-color: var(--success); background: #f0fdf4; }
+    .dropzone input { display: none; }
+    .dz-title { font-weight: 700; font-size: 0.95rem; margin-bottom: 4px; color: #0f172a; }
+    .dz-sub { font-size: 0.8rem; color: var(--muted); word-break: break-all; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 9px 15px;
+      border: none; border-radius: 8px; font-weight: 600; font-size: 0.88rem;
+      cursor: pointer; transition: 0.15s;
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-success:hover:not(:disabled) { background: #166534; }
+    .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+    .btn-outline:hover:not(:disabled) { background: #f8fafc; }
+    .btn-sm { padding: 5px 9px; font-size: 0.78rem; }
+    input[type="text"], input[type="number"], select {
+      padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.88rem;
+    }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.74rem; font-weight: 600;
+    }
+    .badge-ok { background: var(--success-bg); color: var(--success); }
+    .badge-warn { background: var(--warning-bg); color: var(--warning); }
+    .badge-err { background: var(--danger-bg); color: var(--danger); }
+    .badge-info { background: #dbeafe; color: #1d4ed8; }
+    .alert-box {
+      border-radius: 8px; padding: 12px 15px; margin-bottom: 10px; font-size: 0.86rem;
+      border: 1px solid transparent;
+    }
+    .alert-ok { background: var(--success-bg); border-color: #86efac; color: #14532d; }
+    .alert-warn { background: var(--warning-bg); border-color: #fcd34d; color: #78350f; }
+    .alert-err { background: var(--danger-bg); border-color: #fca5a5; color: #7f1d1d; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th, td { padding: 8px 9px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: #f8fafc; font-weight: 600; color: #334155; position: sticky; top: 0; }
+    .table-wrap { max-height: 430px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .diff-up { color: #b91c1c; font-weight: 600; }
+    .diff-down { color: #15803d; font-weight: 600; }
+    .hidden { display: none !important; }
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15,23,42,0.5);
+      display: flex; align-items: center; justify-content: center; padding: 18px; z-index: 50;
+    }
+    .modal {
+      background: #fff; border-radius: 12px; max-width: 820px; width: 100%;
+      max-height: 85vh; display: flex; flex-direction: column; overflow: hidden;
+    }
+    .modal-header { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .modal-body { padding: 16px 18px; overflow-y: auto; }
+    .modal-footer { padding: 12px 18px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; background: #f8fafc; }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 5px; background: #f1f5f9;
+      padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>Generador de Cotizaciones Semanales (CUYO / SUR)</h1>
+      <div class="subtitle">Motor <strong>ExcelJS</strong>: actualiza únicamente la semana y la columna <code>D</code> en modo quirúrgico preservando colores, bordes, controles y fórmulas.</div>
+    </div>
+    <div class="row">
+      <button class="btn btn-outline" id="btnOpenDict">🗂 Diccionario de Hojas</button>
+    </div>
+  </header>
+
+  <!-- Paso 1: Archivos Base y Configuración -->
+  <div class="card">
+    <div class="row" style="justify-content: space-between; margin-bottom: 14px;">
+      <div class="row">
+        <strong>1. Semana a cargar:</strong>
+        <input type="number" id="targetWeek" value="54" min="1" max="54" style="width: 80px; font-weight: 700;" />
+        <span style="font-size:0.84rem; color:var(--muted);">Actualiza celda <code>B3</code> (Hoja 1) y <code>D2</code> (pestaña proveedor)</span>
+      </div>
+      <div class="row" id="loadedProvidersSummary"></div>
+    </div>
+
+    <div class="grid-3">
+      <div class="dropzone" id="dzCuyo">
+        <input type="file" id="inCuyo" accept=".xlsx" />
+        <div class="dz-title">📗 Base Consolidada CUYO</div>
+        <div class="dz-sub" id="lblCuyo">Clic o arrastrar Sem XX - Cotizaciones Cuyo.xlsx</div>
+      </div>
+      <div class="dropzone" id="dzSur">
+        <input type="file" id="inSur" accept=".xlsx" />
+        <div class="dz-title">📘 Base Consolidada SUR</div>
+        <div class="dz-sub" id="lblSur">Clic o arrastrar Sem XX - Cotizaciones Sur.xlsx</div>
+      </div>
+      <div class="dropzone" id="dzQuote">
+        <input type="file" id="inQuote" accept=".xlsx" />
+        <div class="dz-title">📥 Cotización del Proveedor</div>
+        <div class="dz-sub" id="lblQuote">Clic o arrastrar archivo del proveedor (ej. Valle Verde, Emelka)</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Paso 2: Mapeo Inteligente y Revisión Previa -->
+  <div class="card hidden" id="reviewCard">
+    <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
+      <h3 style="margin: 0;">2. Revisión Previa y Controles Anti-Errores</h3>
+      <button class="btn btn-primary" id="btnApplyProvider">✅ Confirmar y cargar proveedor en memoria</button>
+    </div>
+
+    <!-- Selectores de proveedor y sitio -->
+    <div class="row" style="background:#f8fafc; padding:12px; border-radius:8px; border:1px solid var(--border); margin-bottom:14px;">
+      <div>
+        <div style="font-size:0.75rem; color:var(--muted); font-weight:600;">PROVEEDOR / SITIO</div>
+        <select id="selSiteProvider"></select>
+      </div>
+      <div>
+        <div style="font-size:0.75rem; color:var(--muted); font-weight:600;">PESTAÑA EN CUYO</div>
+        <select id="selSheetCuyo"></select>
+      </div>
+      <div>
+        <div style="font-size:0.75rem; color:var(--muted); font-weight:600;">PESTAÑA EN SUR</div>
+        <select id="selSheetSur"></select>
+      </div>
+      <div>
+        <div style="font-size:0.75rem; color:var(--muted); font-weight:600;">COLUMNA CUYO</div>
+        <select id="selColCuyo"></select>
+      </div>
+      <div>
+        <div style="font-size:0.75rem; color:var(--muted); font-weight:600;">COLUMNA SUR</div>
+        <select id="selColSur"></select>
+      </div>
+    </div>
+
+    <!-- Controles automáticos -->
+    <div id="alertsArea" style="margin-bottom: 14px;"></div>
+
+    <!-- Tabla de vista previa con selector de calibres/duplicados -->
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>SKU</th>
+            <th>Descripción</th>
+            <th>Pack</th>
+            <th class="num">Cuyo Sem Ant.</th>
+            <th class="num">Cuyo Nueva</th>
+            <th class="num">Var %</th>
+            <th class="num">Sur Sem Ant.</th>
+            <th class="num">Sur Nueva</th>
+            <th class="num">Var %</th>
+            <th>Control</th>
+          </tr>
+        </thead>
+        <tbody id="previewTbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Paso 3: Descarga de Consolidados Actualizados -->
+  <div class="card">
+    <div class="row" style="justify-content: space-between;">
+      <div>
+        <h3 style="margin: 0 0 4px 0;">3. Descargar Consolidados Actualizados (Con colores y fórmulas)</h3>
+        <div style="font-size:0.85rem; color:var(--muted);">Podés ir cargando varios proveedores seguidos y recién al final descargar ambos archivos.</div>
+      </div>
+      <div class="row">
+        <button class="btn btn-success" id="btnDlCuyo" disabled>⬇ Descargar Sem 54 Cuyo (.xlsx)</button>
+        <button class="btn btn-success" id="btnDlSur" disabled>⬇ Descargar Sem 54 Sur (.xlsx)</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Diccionario de Hojas -->
+<div class="modal-backdrop hidden" id="dictModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 style="margin:0;">Diccionario de Proveedores y Pestañas</h3>
+      <button class="btn btn-outline btn-sm" id="btnCloseDict">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="margin-top:0; font-size:0.85rem; color:var(--muted);">
+        Relaciona el código del proveedor (ej. <code>572353940</code> o <code>1003320940</code>) con el nombre exacto de la pestaña en los archivos de <strong>CUYO</strong> y <strong>SUR</strong>. Se guarda en tu navegador.
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>Código Sitio</th>
+            <th>Nombre / Alias</th>
+            <th>Pestaña CUYO</th>
+            <th>Pestaña SUR</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="dictTbody"></tbody>
+      </table>
+      <button class="btn btn-outline btn-sm" id="btnAddDict" style="margin-top:10px;">+ Agregar proveedor</button>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" id="btnResetDict">Restaurar</button>
+      <button class="btn btn-primary" id="btnSaveDict">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const DEFAULT_DICT = [
+    { code: '572353940', alias: 'VALLE VERDE', cuyo: 'Valle V.', sur: 'Valle V.' },
+    { code: '1003320940', alias: 'EMELKA', cuyo: 'Emelka', sur: 'EMELKA' },
+    { code: '1002038940', alias: 'TERRASOL', cuyo: 'Terra', sur: 'Compo' },
+    { code: '197282940', alias: 'ARGENFRUIT', cuyo: 'Arg', sur: 'Arg' },
+    { code: '1002151940', alias: 'DON JAIME', cuyo: 'DJ', sur: 'DJ' },
+    { code: '57221940', alias: 'SANTA TIERRA', cuyo: 'San T.', sur: 'Santa T.' },
+    { code: '123414941', alias: 'PUTRUELE', cuyo: 'Putr', sur: 'Putruele' },
+    { code: '1002899940', alias: 'AGROSAVER', cuyo: 'Agro', sur: 'Agrosaver' }
+  ];
+
+  const DICT_KEY = 'cotiz_sheet_dict_v1';
+  let sheetDict = loadDict();
+
+  let wbCuyo = null, wbSur = null;
+  let quoteRowsRaw = [], quoteHeaderRowIdx = -1, quoteHeaders = [];
+  let appliedProviders = [];
+  let currentParsedItems = [];
+
+  function loadDict() {
+    try {
+      const s = localStorage.getItem(DICT_KEY);
+      return s ? JSON.parse(s) : JSON.parse(JSON.stringify(DEFAULT_DICT));
+    } catch { return JSON.parse(JSON.stringify(DEFAULT_DICT)); }
+  }
+  function saveDict(arr) {
+    sheetDict = arr;
+    localStorage.setItem(DICT_KEY, JSON.stringify(arr));
+  }
+
+  function norm(s) {
+    return String(s ?? '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+  function toNum(v) {
+    if (v === null || v === undefined || v === '') return 0;
+    if (typeof v === 'object' && v.result !== undefined) return toNum(v.result);
+    if (typeof v === 'number') return isNaN(v) ? 0 : v;
+    const n = parseFloat(String(v).trim().replace(/\./g, '').replace(',', '.'));
+    return isNaN(n) ? 0 : n;
+  }
+  function rawToNum(v) {
+    if (v === null || v === undefined || v === '') return 0;
+    if (typeof v === 'object' && v.result !== undefined) return rawToNum(v.result);
+    if (typeof v === 'number') return isNaN(v) ? 0 : v;
+    const s = String(v).trim().replace(/\s/g, '');
+    if (s.includes(',') && s.includes('.')) {
+      return parseFloat(s.replace(/\./g, '').replace(',', '.')) || 0;
+    }
+    return parseFloat(s.replace(',', '.')) || 0;
+  }
+
+  function bindDropzone(dzId, inId, handler) {
+    const dz = document.getElementById(dzId);
+    const inp = document.getElementById(inId);
+    dz.addEventListener('click', () => inp.click());
+    dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+    dz.addEventListener('drop', e => {
+      e.preventDefault(); dz.classList.remove('dragover');
+      if (e.dataTransfer.files.length) handler(e.dataTransfer.files[0]);
+    });
+    inp.addEventListener('change', e => { if (e.target.files.length) handler(e.target.files[0]); });
+  }
+
+  bindDropzone('dzCuyo', 'inCuyo', async file => {
+    const buf = await file.arrayBuffer();
+    wbCuyo = new ExcelJS.Workbook();
+    await wbCuyo.xlsx.load(buf);
+    document.getElementById('dzCuyo').classList.add('loaded');
+    document.getElementById('lblCuyo').textContent = `✓ ${file.name} (${wbCuyo.worksheets.length} hojas)`;
+    document.getElementById('btnDlCuyo').disabled = false;
+    updateDownloadLabels();
+    if (quoteRowsRaw.length) initReview();
+  });
+
+  bindDropzone('dzSur', 'inSur', async file => {
+    const buf = await file.arrayBuffer();
+    wbSur = new ExcelJS.Workbook();
+    await wbSur.xlsx.load(buf);
+    document.getElementById('dzSur').classList.add('loaded');
+    document.getElementById('lblSur').textContent = `✓ ${file.name} (${wbSur.worksheets.length} hojas)`;
+    document.getElementById('btnDlSur').disabled = false;
+    updateDownloadLabels();
+    if (quoteRowsRaw.length) initReview();
+  });
+
+  bindDropzone('dzQuote', 'inQuote', async file => {
+    const buf = await file.arrayBuffer();
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(buf);
+    const ws = wb.worksheets[0];
+    quoteRowsRaw = [];
+    ws.eachRow({ includeEmpty: false }, (row, rowNumber) => {
+      const vals = [];
+      for (let c = 1; c <= row.cellCount + 2; c++) {
+        const cell = row.getCell(c).value;
+        vals.push(cell && typeof cell === 'object' && cell.result !== undefined ? cell.result : cell);
+      }
+      quoteRowsRaw.push(vals);
+    });
+    document.getElementById('dzQuote').classList.add('loaded');
+    document.getElementById('lblQuote').textContent = `✓ ${file.name} (${quoteRowsRaw.length} filas)`;
+    detectQuoteStructure();
+    initReview();
+  });
+
+  document.getElementById('targetWeek').addEventListener('input', updateDownloadLabels);
+  function updateDownloadLabels() {
+    const w = document.getElementById('targetWeek').value || '54';
+    document.getElementById('btnDlCuyo').textContent = `⬇ Descargar Sem ${w} Cuyo (.xlsx)`;
+    document.getElementById('btnDlSur').textContent = `⬇ Descargar Sem ${w} Sur (.xlsx)`;
+  }
+
+  function detectQuoteStructure() {
+    quoteHeaderRowIdx = -1;
+    quoteHeaders = [];
+    for (let i = 0; i < Math.min(10, quoteRowsRaw.length); i++) {
+      const rowNorm = quoteRowsRaw[i].map(norm);
+      if (rowNorm.some(h => h.includes('ARTICULO') || h === 'SKU')) {
+        quoteHeaderRowIdx = i;
+        quoteHeaders = quoteRowsRaw[i].map(h => String(h ?? '').trim());
+        break;
+      }
+    }
+  }
+
+  function initReview() {
+    if (quoteHeaderRowIdx === -1) {
+      alert('No se encontró una fila de encabezados con "Artículo" o "SKU" en la cotización.');
+      return;
+    }
+    document.getElementById('reviewCard').classList.remove('hidden');
+
+    const hNorm = quoteHeaders.map(norm);
+    const idxProv = hNorm.findIndex(h => h === 'PROVEEDOR' || h.includes('SITIO'));
+    const idxSku = hNorm.findIndex(h => h.includes('ARTICULO') || h === 'SKU');
+
+    // Poblar selector de sitios proveedor
+    const sites = new Set();
+    for (let r = quoteHeaderRowIdx + 1; r < quoteRowsRaw.length; r++) {
+      const row = quoteRowsRaw[r];
+      const sku = String(row[idxSku] ?? '').trim();
+      if (!sku) continue;
+      if (idxProv !== -1 && row[idxProv]) sites.add(String(row[idxProv]).trim());
+    }
+    const selSite = document.getElementById('selSiteProvider');
+    selSite.innerHTML = '';
+    const siteList = Array.from(sites);
+    if (!siteList.length) siteList.push('TODOS');
+    siteList.forEach(s => {
+      const opt = document.createElement('option');
+      opt.value = s; opt.textContent = s;
+      selSite.appendChild(opt);
+    });
+    // Preseleccionar el que exista en diccionario
+    const matchSite = siteList.find(s => sheetDict.some(d => d.code === s));
+    if (matchSite) selSite.value = matchSite;
+
+    // Poblar columnas Cuyo / Sur detectadas por nombre explícito
+    const selColCuyo = document.getElementById('selColCuyo');
+    const selColSur = document.getElementById('selColSur');
+    selColCuyo.innerHTML = '<option value="-1">-- No aplicar --</option>';
+    selColSur.innerHTML = '<option value="-1">-- No aplicar --</option>';
+    quoteHeaders.forEach((h, idx) => {
+      if (!h) return;
+      const o1 = new Option(`${h} (Col ${idx + 1})`, idx);
+      const o2 = new Option(`${h} (Col ${idx + 1})`, idx);
+      selColCuyo.appendChild(o1);
+      selColSur.appendChild(o2);
+    });
+    const autoCuyo = hNorm.findIndex(h => h.includes('CUYO'));
+    const autoSur = hNorm.findIndex(h => h.includes('SUR'));
+    if (autoCuyo !== -1) selColCuyo.value = String(autoCuyo);
+    if (autoSur !== -1) selColSur.value = String(autoSur);
+
+    // Poblar pestañas de Cuyo y Sur
+    fillSheetSelect('selSheetCuyo', wbCuyo, selSite.value, 'cuyo');
+    fillSheetSelect('selSheetSur', wbSur, selSite.value, 'sur');
+
+    selSite.onchange = () => {
+      fillSheetSelect('selSheetCuyo', wbCuyo, selSite.value, 'cuyo');
+      fillSheetSelect('selSheetSur', wbSur, selSite.value, 'sur');
+      renderPreview();
+    };
+    ['selSheetCuyo', 'selSheetSur', 'selColCuyo', 'selColSur'].forEach(id => {
+      document.getElementById(id).onchange = renderPreview;
+    });
+
+    renderPreview();
+  }
+
+  function fillSheetSelect(selectId, wb, siteCode, regionKey) {
+    const sel = document.getElementById(selectId);
+    sel.innerHTML = '';
+    if (!wb) {
+      sel.appendChild(new Option('(Base no cargada)', ''));
+      return;
+    }
+    wb.worksheets.forEach(ws => {
+      sel.appendChild(new Option(ws.name, ws.name));
+    });
+    const entry = sheetDict.find(d => d.code === siteCode);
+    if (entry && entry[regionKey]) {
+      const target = wb.worksheets.find(ws => ws.name.toLowerCase() === entry[regionKey].toLowerCase());
+      if (target) sel.value = target.name;
+    }
+  }
+
+  function getPrevPrices(wb, sheetName) {
+    const map = {};
+    if (!wb || !sheetName) return map;
+    const ws = wb.getWorksheet(sheetName);
+    if (!ws) return map;
+    ws.eachRow({ includeEmpty: false }, (row, r) => {
+      if (r < 4) return;
+      const skuVal = row.getCell(2).value;
+      if (skuVal === null || skuVal === undefined) return;
+      const skuKey = String(skuVal).trim().replace(/\.0$/, '');
+      if (!skuKey) return;
+      map[skuKey] = rawToNum(row.getCell(4).value);
+    });
+    return map;
+  }
+
+  function renderPreview() {
+    const hNorm = quoteHeaders.map(norm);
+    const idxSku = hNorm.findIndex(h => h.includes('ARTICULO') || h === 'SKU');
+    const idxDesc = hNorm.findIndex(h => h.includes('DESC'));
+    const idxPack = hNorm.findIndex(h => h.includes('PACK') || h.includes('UXB'));
+    const idxProv = hNorm.findIndex(h => h === 'PROVEEDOR' || h.includes('SITIO'));
+    const idxCuyo = parseInt(document.getElementById('selColCuyo').value, 10);
+    const idxSur = parseInt(document.getElementById('selColSur').value, 10);
+    const siteFilter = document.getElementById('selSiteProvider').value;
+
+    const prevCuyo = getPrevPrices(wbCuyo, document.getElementById('selSheetCuyo').value);
+    const prevSur = getPrevPrices(wbSur, document.getElementById('selSheetSur').value);
+
+    // Agrupar por SKU para detectar duplicados / calibres
+    const grouped = new Map();
+    for (let r = quoteHeaderRowIdx + 1; r < quoteRowsRaw.length; r++) {
+      const row = quoteRowsRaw[r];
+      const skuRaw = String(row[idxSku] ?? '').trim().replace(/\.0$/, '');
+      if (!skuRaw || !/^\d+$/.test(skuRaw)) continue;
+      if (idxProv !== -1 && siteFilter !== 'TODOS' && String(row[idxProv] ?? '').trim() !== siteFilter) continue;
+
+      const cVal = idxCuyo >= 0 ? rawToNum(row[idxCuyo]) : 0;
+      const sVal = idxSur >= 0 ? rawToNum(row[idxSur]) : 0;
+      const desc = idxDesc >= 0 ? String(row[idxDesc] ?? '').trim() : '';
+      const pack = idxPack >= 0 ? String(row[idxPack] ?? '').trim() : '';
+
+      if (!grouped.has(skuRaw)) grouped.set(skuRaw, []);
+      grouped.get(skuRaw).push({ sku: skuRaw, desc, pack, cuyo: cVal, sur: sVal });
+    }
+
+    const alerts = [];
+    if (idxCuyo !== -1 && idxSur !== -1 && idxSur < idxCuyo) {
+      alerts.push({ type: 'warn', text: `Control de encabezados: En este archivo la columna <strong>SUR</strong> aparece ANTES que <strong>CUYO</strong>. El sistema las asignó correctamente por nombre.` });
+    }
+    if (idxCuyo === -1 || idxSur === -1) {
+      alerts.push({ type: 'err', text: `Falta mapear la columna de Cuyo o Sur. Seleccioná manualmente las columnas correctas arriba antes de confirmar.` });
+    }
+
+    let dupCount = 0, invCount = 0, devCount = 0;
+    currentParsedItems = [];
+    const tbody = document.getElementById('previewTbody');
+    tbody.innerHTML = '';
+
+    grouped.forEach((options, sku) => {
+      const nonZero = options.filter(o => o.cuyo > 0 || o.sur > 0);
+      const isDup = nonZero.length > 1;
+      if (isDup) dupCount++;
+
+      const chosen = options[0];
+      const pC = prevCuyo[sku] ?? 0;
+      const pS = prevSur[sku] ?? 0;
+
+      const itemState = {
+        sku,
+        options,
+        selectedIdx: 0,
+        cuyo: chosen.cuyo,
+        sur: chosen.sur,
+        prevC: pC,
+        prevS: pS
+      };
+      currentParsedItems.push(itemState);
+
+      const tr = document.createElement('tr');
+      const vC = pC > 0 && chosen.cuyo > 0 ? ((chosen.cuyo - pC) / pC) * 100 : null;
+      const vS = pS > 0 && chosen.sur > 0 ? ((chosen.sur - pS) / pS) * 100 : null;
+
+      let flags = [];
+      if (isDup) flags.push('<span class="badge badge-err">Calibre dup.</span>');
+      if (chosen.cuyo > 0 && chosen.sur > 0 && chosen.sur < chosen.cuyo) {
+        invCount++;
+        const sameAsPrev = (pC > 0 && pS > 0 && pS < pC);
+        flags.push(`<span class="badge badge-warn">Sur&lt;Cuyo${sameAsPrev ? ' (=S53)' : ''}</span>`);
+      }
+      if ((vC !== null && Math.abs(vC) >= 25) || (vS !== null && Math.abs(vS) >= 25)) {
+        devCount++;
+        flags.push('<span class="badge badge-err">Desvío ≥25%</span>');
+      }
+
+      const descCell = isDup
+        ? `<select class="dup-sel" data-sku="${sku}">${options.map((o,i)=>`<option value="${i}">${o.desc} (Pack ${o.pack}) | C:${o.cuyo} S:${o.sur}</option>`).join('')}</select>`
+        : chosen.desc;
+
+      tr.innerHTML = `
+        <td><strong>${sku}</strong></td>
+        <td>${descCell}</td>
+        <td>${chosen.pack}</td>
+        <td class="num">${pC || 0}</td>
+        <td class="num"><strong>${chosen.cuyo}</strong></td>
+        <td class="num ${vC > 0 ? 'diff-up' : vC < 0 ? 'diff-down' : ''}">${vC !== null ? `${vC > 0 ? '+' : ''}${vC.toFixed(1)}%` : '—'}</td>
+        <td class="num">${pS || 0}</td>
+        <td class="num"><strong>${chosen.sur}</strong></td>
+        <td class="num ${vS > 0 ? 'diff-up' : vS < 0 ? 'diff-down' : ''}">${vS !== null ? `${vS > 0 ? '+' : ''}${vS.toFixed(1)}%` : '—'}</td>
+        <td>${flags.length ? flags.join(' ') : '<span class="badge badge-ok">OK</span>'}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    tbody.querySelectorAll('.dup-sel').forEach(sel => {
+      sel.addEventListener('change', e => {
+        const sku = e.target.dataset.sku;
+        const st = currentParsedItems.find(x => x.sku === sku);
+        if (st) {
+          st.selectedIdx = parseInt(e.target.value, 10);
+          st.cuyo = st.options[st.selectedIdx].cuyo;
+          st.sur = st.options[st.selectedIdx].sur;
+        }
+      });
+    });
+
+    if (dupCount > 0) alerts.push({ type: 'err', text: `Control de calibres: Hay <strong>${dupCount} SKU(s) duplicados</strong>. Elegí manualmente la opción correcta en la tabla antes de confirmar.` });
+    if (invCount > 0) alerts.push({ type: 'warn', text: `Control Sur vs. Cuyo: <strong>${invCount} artículo(s)</strong> tienen precio Sur menor a Cuyo. Si dice <em>(=S53)</em> ya venía igual la semana pasada.` });
+    if (devCount > 0) alerts.push({ type: 'warn', text: `Control de desvíos: <strong>${devCount} artículo(s)</strong> varían ≥25% respecto a la semana anterior.` });
+    if (!alerts.length) alerts.push({ type: 'ok', text: `Todos los controles pasaron en verde. Listo para aplicar.` });
+
+    document.getElementById('alertsArea').innerHTML = alerts.map(a =>
+      `<div class="alert-box alert-${a.type}">${a.text}</div>`
+    ).join('');
+  }
+
+  document.getElementById('btnApplyProvider').addEventListener('click', () => {
+    const week = parseInt(document.getElementById('targetWeek').value, 10) || 54;
+    const sheetC = document.getElementById('selSheetCuyo').value;
+    const sheetS = document.getElementById('selSheetSur').value;
+    const site = document.getElementById('selSiteProvider').value;
+
+    const mapCuyo = {}, mapSur = {};
+    currentParsedItems.forEach(it => {
+      mapCuyo[it.sku] = it.cuyo;
+      mapSur[it.sku] = it.sur;
+    });
+
+    let countC = 0, countS = 0;
+    if (wbCuyo && sheetC) countC = applyToWorkbook(wbCuyo, sheetC, week, mapCuyo);
+    if (wbSur && sheetS) countS = applyToWorkbook(wbSur, sheetS, week, mapSur);
+
+    appliedProviders.push(`${sheetC || sheetS || site} (C:${countC}/S:${countS})`);
+    document.getElementById('loadedProvidersSummary').innerHTML = appliedProviders
+      .map(p => `<span class="status-pill">✅ ${p}</span>`).join('');
+
+    alert(`Proveedor aplicado en Semana ${week} manteniendo intactos los colores, formatos y fórmulas.\nCuyo: ${countC} SKUs > 0 | Sur: ${countS} SKUs > 0.`);
+  });
+
+  function applyToWorkbook(wb, sheetName, week, priceMap) {
+    // Actualizar B3 de Hoja 1 (semana objetivo)
+    const wsMain = wb.worksheets[0];
+    if (wsMain) wsMain.getCell('B3').value = week;
+
+    // Actualizar pestaña del proveedor en modo quirúrgico
+    const ws = wb.getWorksheet(sheetName);
+    if (!ws) return 0;
+    ws.getCell('D2').value = week;
+
+    let nonZeroCount = 0;
+    for (let r = 4; r <= ws.rowCount; r++) {
+      const skuCell = ws.getCell(r, 2).value;
+      if (skuCell === null || skuCell === undefined) continue;
+      const skuKey = String(skuCell).trim().replace(/\.0$/, '');
+      if (!skuKey) continue;
+      const newVal = Object.prototype.hasOwnProperty.call(priceMap, skuKey) ? priceMap[skuKey] : 0;
+      ws.getCell(r, 4).value = newVal;
+      if (newVal > 0) nonZeroCount++;
+    }
+    return nonZeroCount;
+  }
+
+  async function downloadWb(wb, name) {
+    const buffer = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+
+  document.getElementById('btnDlCuyo').addEventListener('click', () => {
+    const w = document.getElementById('targetWeek').value || '54';
+    if (wbCuyo) downloadWb(wbCuyo, `Sem ${w} cotizaciones Cuyo.xlsx`);
+  });
+  document.getElementById('btnDlSur').addEventListener('click', () => {
+    const w = document.getElementById('targetWeek').value || '54';
+    if (wbSur) downloadWb(wbSur, `Sem ${w} cotizaciones Sur.xlsx`);
+  });
+
+  // Modal Diccionario
+  const dictModal = document.getElementById('dictModal');
+  const dictTbody = document.getElementById('dictTbody');
+  document.getElementById('btnOpenDict').addEventListener('click', () => { renderDict(); dictModal.classList.remove('hidden'); });
+  document.getElementById('btnCloseDict').addEventListener('click', () => dictModal.classList.add('hidden'));
+  function renderDict() {
+    dictTbody.innerHTML = '';
+    sheetDict.forEach(d => addDictRow(d.code, d.alias, d.cuyo, d.sur));
+  }
+  function addDictRow(code='', alias='', cuyo='', sur='') {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><input type="text" class="dc" value="${code}" style="width:100%"></td>
+      <td><input type="text" class="da" value="${alias}" style="width:100%"></td>
+      <td><input type="text" class="dcu" value="${cuyo}" style="width:100%"></td>
+      <td><input type="text" class="dsu" value="${sur}" style="width:100%"></td>
+      <td><button class="btn btn-outline btn-sm" onclick="this.closest('tr').remove()">🗑</button></td>
+    `;
+    dictTbody.appendChild(tr);
+  }
+  document.getElementById('btnAddDict').addEventListener('click', () => addDictRow());
+  document.getElementById('btnResetDict').addEventListener('click', () => { saveDict(JSON.parse(JSON.stringify(DEFAULT_DICT))); renderDict(); });
+  document.getElementById('btnSaveDict').addEventListener('click', () => {
+    const next = [];
+    dictTbody.querySelectorAll('tr').forEach(tr => {
+      const code = tr.querySelector('.dc').value.trim();
+      const alias = tr.querySelector('.da').value.trim();
+      const cuyo = tr.querySelector('.dcu').value.trim();
+      const sur = tr.querySelector('.dsu').value.trim();
+      if (code) next.push({ code, alias, cuyo, sur });
+    });
+    saveDict(next);
+    dictModal.classList.add('hidden');
+  });
+</script>
+</body>
+</html>
